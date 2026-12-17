@@ -103,6 +103,10 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 
 import java.io.*;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -1718,10 +1722,23 @@ public class LumiLight extends Application {
     }
 
     private void saveLeaderboard() {
-        try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(LEADERBOARD_FILE))) {
-            oos.writeObject(leaderboard);
-        } catch (Exception e) {
-            e.printStackTrace();
+        Path destination = Path.of(LEADERBOARD_FILE).toAbsolutePath();
+        try {
+            Path pending = Files.createTempFile(destination.getParent(), "lightup-leaderboard-", ".tmp");
+            try {
+                try (ObjectOutputStream output = new ObjectOutputStream(Files.newOutputStream(pending))) {
+                    output.writeObject(leaderboard);
+                }
+                try {
+                    Files.move(pending, destination, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                } catch (AtomicMoveNotSupportedException e) {
+                    Files.move(pending, destination, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } finally {
+                Files.deleteIfExists(pending);
+            }
+        } catch (IOException e) {
+            new Alert(Alert.AlertType.ERROR, "Unable to save the leaderboard: " + e.getMessage()).showAndWait();
         }
     }
 
